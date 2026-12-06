@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\Order;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -12,8 +13,16 @@ use Illuminate\View\View;
 
 class OrderController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View|JsonResponse
     {
+        $currentYear = now()->year;
+        $validated = $request->validate([
+            'year' => ['nullable', 'required_with:month', 'integer', 'between:1900,' . $currentYear],
+            'month' => ['nullable', 'integer', 'between:1,12'],
+        ]);
+        $topClientsYear = isset($validated['year']) ? (int) $validated['year'] : null;
+        $topClientsMonth = isset($validated['month']) ? (int) $validated['month'] : null;
+
         $orders = Order::with(['client', 'items'])
             ->where('status', 'pending_delivery')
             ->latest()
@@ -29,19 +38,45 @@ class OrderController extends Controller
             ->selectRaw('COALESCE(SUM(paid_amount), 0) AS collected_total, COALESCE(SUM(due_amount), 0) AS due_total')
             ->first();
 
+        $topClientsDateFilter = fn($query) => $query
+            ->when($topClientsYear, fn($query) => $query->whereYear('delivered_at', $topClientsYear))
+            ->when($topClientsMonth, fn($query) => $query->whereMonth('delivered_at', $topClientsMonth));
         $topClients = Client::query()
             ->select('clients.id', 'clients.name', 'clients.internal_name')
-            ->whereHas('orders', fn($query) => $query->whereIn('status', $deliveredStatuses))
-            ->withSum(['orders as delivered_sales' => fn($query) => $query->whereIn('status', $deliveredStatuses)], 'paid_amount')
-            ->withCount(['orders as delivered_order_count' => fn($query) => $query->whereIn('status', $deliveredStatuses)])
+            ->whereHas('orders', fn($query) => $query->whereIn('status', $deliveredStatuses)->where($topClientsDateFilter))
+            ->withSum(['orders as delivered_sales' => fn($query) => $query->whereIn('status', $deliveredStatuses)->where($topClientsDateFilter)], 'paid_amount')
+            ->withCount(['orders as delivered_order_count' => fn($query) => $query->whereIn('status', $deliveredStatuses)->where($topClientsDateFilter)])
             ->orderByDesc('delivered_sales')
             ->orderBy('clients.name')
             ->limit(10)
             ->get();
+        $firstDeliveredOrder = (clone $deliveredOrders)->whereNotNull('delivered_at')->min('delivered_at');
+        $firstDeliveredYear = $firstDeliveredOrder ? (int) date('Y', strtotime($firstDeliveredOrder)) : $currentYear;
+        $topClientYears = range($currentYear, min($currentYear, $firstDeliveredYear));
+        $topClientMonths = [
+            1 => 'Enero',
+            2 => 'Febrero',
+            3 => 'Marzo',
+            4 => 'Abril',
+            5 => 'Mayo',
+            6 => 'Junio',
+            7 => 'Julio',
+            8 => 'Agosto',
+            9 => 'Septiembre',
+            10 => 'Octubre',
+            11 => 'Noviembre',
+            12 => 'Diciembre',
+        ];
         $salesThisMonth = (float) $monthlyTotals->sales_total;
         $collectedThisMonth = (float) $monthlyTotals->collected_total;
         $currentDue = (float) $accountTotals->due_total;
         $pendingOrderCount = Order::where('status', 'pending_delivery')->count();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'html' => view('orders.partials.top-clients-results', compact('topClients'))->render(),
+            ]);
+        }
 
         return view('orders.index', compact(
             'orders',
@@ -50,6 +85,10 @@ class OrderController extends Controller
             'currentDue',
             'pendingOrderCount',
             'topClients',
+            'topClientsYear',
+            'topClientsMonth',
+            'topClientYears',
+            'topClientMonths',
         ));
     }
 

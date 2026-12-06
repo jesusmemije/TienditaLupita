@@ -221,6 +221,58 @@ class ExampleTest extends TestCase
                 && $clients->first()->delivered_order_count === 2);
     }
 
+    public function test_top_clients_can_be_filtered_by_year_and_month_but_not_month_alone(): void
+    {
+        $ana = Client::create(['name' => 'Ana Lopez', 'phone' => '5215512345678']);
+        $bea = Client::create(['name' => 'Bea Torres', 'phone' => '5215512345679']);
+        $year = now()->year;
+
+        foreach ([
+            [$ana, 100, now()->setDate($year, 1, 15)],
+            [$ana, 200, now()->setDate($year, 2, 15)],
+            [$bea, 400, now()->setDate($year, 2, 20)],
+            [$ana, 800, now()->setDate($year - 1, 12, 15)],
+        ] as [$client, $paid, $deliveredAt]) {
+            Order::create([
+                'client_id' => $client->id,
+                'status' => 'delivered_paid',
+                'total_amount' => $paid,
+                'paid_amount' => $paid,
+                'due_amount' => 0,
+                'delivered_at' => $deliveredAt,
+            ]);
+        }
+
+        $this->get(route('orders.index', ['year' => $year]))
+            ->assertOk()
+            ->assertViewHas('topClients', fn($clients): bool => $clients->count() === 2
+                && $clients->first()->id === $bea->id
+                && (float) $clients->first()->delivered_sales === 400.0
+                && (float) $clients->last()->delivered_sales === 300.0);
+
+        $this->get(route('orders.index', ['year' => $year, 'month' => 2]))
+            ->assertOk()
+            ->assertViewHas('topClients', fn($clients): bool => $clients->count() === 2
+                && $clients->first()->id === $bea->id
+                && (float) $clients->first()->delivered_sales === 400.0
+                && (float) $clients->last()->delivered_sales === 200.0)
+            ->assertViewHas('topClientsYear', $year)
+            ->assertViewHas('topClientsMonth', 2);
+
+        $this->get(route('orders.index', ['year' => $year, 'month' => 2]), [
+            'Accept' => 'application/json',
+            'X-Requested-With' => 'XMLHttpRequest',
+        ])
+            ->assertOk()
+            ->assertJsonStructure(['html'])
+            ->assertJsonPath('html', fn(string $html): bool => str_contains($html, 'Bea Torres')
+                && str_contains($html, '$400.00'));
+
+        $this->get(route('orders.index', ['month' => 2]))
+            ->assertRedirect()
+            ->assertSessionHasErrors('year');
+    }
+
     public function test_main_mobile_pages_render(): void
     {
         $this->get(route('orders.create'))->assertOk()->assertSee('Crear pedido');

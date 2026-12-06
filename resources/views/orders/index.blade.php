@@ -65,40 +65,79 @@
                 </summary>
                 <div class="mt-3 border-t border-stone-100 pt-1">
                     <p class="py-2 text-xs text-stone-500">Ordenadas por pagos recibidos, sin incluir saldos pendientes.</p>
-                    @if ($topClients->isNotEmpty())
-                        <ol class="divide-y divide-stone-100">
-                            @foreach ($topClients as $client)
-                                <li class="flex items-center gap-3 py-3">
-                                    <span
-                                        @class([
-                                            'grid size-9 shrink-0 place-items-center rounded-lg text-xs font-extrabold',
-                                            'bg-[var(--brand)] text-white' => $loop->first,
-                                            'bg-stone-100 text-stone-500' => !$loop->first,
-                                        ])>{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
-                                    <div class="min-w-0 flex-1">
-                                        <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                                            <p class="truncate text-sm font-bold">{{ $client->name }}</p>
-                                            <p class="shrink-0 text-xs text-stone-500">{{ $client->delivered_order_count }}
-                                                {{ $client->delivered_order_count === 1 ? 'pedido' : 'pedidos' }}</p>
-                                        </div>
-                                        @if ($client->internal_name)
-                                            <p class="truncate text-xs text-stone-500">{{ $client->internal_name }}</p>
-                                        @endif
-                                        <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-stone-100"
-                                            role="presentation">
-                                            <span class="block h-full rounded-full bg-[var(--brand)]"
-                                                style="width: {{ $topClientMaxSales > 0 ? min(100, ((float) $client->delivered_sales / $topClientMaxSales) * 100) : 0 }}%"></span>
-                                        </div>
-                                    </div>
-                                    <span
-                                        class="shrink-0 text-sm font-extrabold tabular-nums">${{ number_format((float) $client->delivered_sales, 2) }}</span>
-                                </li>
-                            @endforeach
-                        </ol>
-                    @else
-                        <p class="py-8 text-center text-sm text-stone-500">Cuando completes una entrega, tus mejores
-                            clientas aparecerán aquí.</p>
-                    @endif
+                    <form method="GET" action="{{ route('orders.index') }}"
+                        x-data="{
+                            year: @js($topClientsYear),
+                            loading: false,
+                            error: '',
+                            controller: null,
+                            async update() {
+                                this.controller?.abort();
+                                this.controller = new AbortController();
+                                const controller = this.controller;
+                                const params = new URLSearchParams(new FormData(this.$refs.filters));
+                                const query = params.toString();
+                                history.replaceState({}, '', query ? `${this.$refs.filters.action}?${query}` : this.$refs.filters.action);
+                                this.loading = true;
+                                this.error = '';
+
+                                try {
+                                    const response = await fetch(`${this.$refs.filters.action}?${query}`, {
+                                        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                                        signal: controller.signal,
+                                    });
+                                    if (!response.ok) throw new Error('No se pudo actualizar el Top 10.');
+                                    const result = await response.json();
+                                    this.$refs.results.innerHTML = result.html;
+                                } catch (error) {
+                                    if (error.name !== 'AbortError') {
+                                        this.error = 'No se pudo actualizar el Top 10. Intenta de nuevo.';
+                                        console.error(error);
+                                    }
+                                } finally {
+                                    if (this.controller === controller) this.loading = false;
+                                }
+                            },
+                        }"
+                        x-ref="filters"
+                        @submit.prevent
+                        class="mb-3 rounded-xl bg-stone-50 p-3 sm:p-4">
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
+                            <div>
+                                <label for="top-clients-year" class="mb-1.5 block text-xs font-bold text-stone-600">Año</label>
+                                <select id="top-clients-year" name="year" x-model.number="year"
+                                    @change="if (!year) $refs.month.value = ''; update()"
+                                    class="min-h-11 w-full rounded-xl border border-stone-300 bg-white px-3 text-sm font-medium text-stone-800 focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-rose-100">
+                                    <option value="">Todos los años</option>
+                                    @foreach ($topClientYears as $year)
+                                        <option value="{{ $year }}" @selected($topClientsYear === $year)>{{ $year }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="top-clients-month" class="mb-1.5 block text-xs font-bold text-stone-600">Mes <span class="font-normal text-stone-400">(opcional)</span></label>
+                                <select id="top-clients-month" name="month" x-ref="month" :disabled="!year"
+                                    @change="update()"
+                                    class="min-h-11 w-full rounded-xl border border-stone-300 bg-white px-3 text-sm font-medium text-stone-800 focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-rose-100 disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-stone-400">
+                                    <option value="">Todo el año</option>
+                                    @foreach ($topClientMonths as $month => $monthName)
+                                        <option value="{{ $month }}" @selected($topClientsMonth === $month)>{{ $monthName }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <p x-show="!year" class="mt-2 text-xs text-stone-500">Selecciona un año para filtrar por mes.</p>
+                        <p x-cloak x-show="loading" class="mt-3 flex items-center gap-2 text-xs font-medium text-stone-500"
+                            role="status" aria-live="polite">
+                            <span class="size-3 animate-spin rounded-full border-2 border-stone-300 border-t-[var(--brand)]"></span>
+                            Actualizando resultados…
+                        </p>
+                        <p x-cloak x-show="error" x-text="error" class="mt-3 text-xs font-semibold text-rose-700"
+                            role="alert"></p>
+                    </form>
+                    <div x-ref="results" aria-live="polite" :aria-busy="loading">
+                        @include('orders.partials.top-clients-results', ['topClients' => $topClients])
+                    </div>
                 </div>
             </details>
         </section>
