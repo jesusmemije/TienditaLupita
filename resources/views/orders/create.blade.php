@@ -40,7 +40,7 @@
                     <label class="mb-1 block text-xs font-semibold text-stone-500" :for="`product-${index}`">Nombre del producto</label>
                     <input :id="`product-${index}`" :name="`items[${index}][product_name]`" x-model="item.product_name" type="text" maxlength="255" required placeholder="Ej. Blusa floral" class="min-h-12 w-full rounded-xl border border-stone-300 px-3 text-base outline-none focus:border-[var(--brand)] focus:ring-2 focus:ring-rose-100">
                     <label class="mb-1 mt-3 block text-xs font-semibold text-stone-500" :for="`price-${index}`">Precio (MXN)</label>
-                    <div class="relative"><span class="absolute left-3 top-3.5 text-stone-400">$</span><input :id="`price-${index}`" :name="`items[${index}][price]`" x-model.number="item.price" type="number" min="0.01" max="99999999.99" step="0.01" required placeholder="0.00" class="min-h-12 w-full rounded-xl border border-stone-300 pl-8 pr-3 text-base outline-none focus:border-[var(--brand)] focus:ring-2 focus:ring-rose-100"></div>
+                    <div class="relative"><span class="absolute left-3 top-3.5 text-stone-400">$</span><input :id="`price-${index}`" :name="`items[${index}][price]`" x-model.number="item.price" type="number" inputmode="decimal" min="0.01" max="99999999.99" step="0.01" required placeholder="0.00" class="min-h-12 w-full rounded-xl border border-stone-300 pl-8 pr-3 text-base outline-none focus:border-[var(--brand)] focus:ring-2 focus:ring-rose-100"></div>
                 </article>
             </template>
             @if ($errors->has('items') || $errors->has('items.*.product_name') || $errors->has('items.*.price'))

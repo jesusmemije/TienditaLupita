@@ -263,7 +263,7 @@
                                     parcial</label>
                                 <div class="relative"><span class="absolute left-3 top-3 text-stone-400">$</span><input
                                         id="paid-{{ $order->id }}" name="paid_amount" x-model.number="partialAmount"
-                                        type="number" min="0" max="{{ $order->total_amount }}" step="0.01"
+                                        type="number" inputmode="decimal" min="0" max="{{ $order->total_amount }}" step="0.01"
                                         placeholder="Cantidad que pagó"
                                         class="min-h-12 w-full rounded-xl border border-stone-300 pl-8 pr-3 text-base focus:border-[var(--brand)] focus:outline-none"
                                         :required="partial"></div>

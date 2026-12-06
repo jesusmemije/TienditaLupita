@@ -78,7 +78,7 @@
                 <label for="payment-{{ $order->id }}" class="mb-1.5 block text-sm font-bold">Registrar abono</label>
                 <div class="flex gap-2">
                     <div class="relative min-w-0 flex-1"><span class="absolute left-3 top-3 text-stone-400">$</span><input
-                            id="payment-{{ $order->id }}" name="paid_amount" x-model="amount" type="number"
+                            id="payment-{{ $order->id }}" name="paid_amount" x-model="amount" type="number" inputmode="decimal"
                             min="0.01" max="{{ $order->due_amount }}" step="0.01" placeholder="Monto"
                             class="min-h-12 w-full rounded-lg border border-stone-300 bg-white pl-8 pr-3 text-base focus:border-[var(--brand)] focus:outline-none">
                     </div>

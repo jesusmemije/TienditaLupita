@@ -111,7 +111,7 @@
                         <h3 class="text-sm font-bold">Agregar a la cuenta</h3>
                         <input name="description" type="text" maxlength="255" required placeholder="Prenda o descripción"
                             class="min-h-11 w-full rounded-lg border border-stone-300 px-3 text-sm focus:border-[var(--brand)] focus:outline-none">
-                        <input name="amount" type="number" min="0.01" step="0.01" required placeholder="Subtotal $"
+                        <input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="Subtotal $"
                             class="min-h-11 w-full rounded-lg border border-stone-300 px-3 text-sm">
                         <button type="submit"
                             class="min-h-11 w-full rounded-lg bg-[var(--brand)] px-3 text-sm font-bold text-white">Guardar
@@ -125,7 +125,7 @@
                         <h3 class="text-sm font-bold">Abono a la cuenta</h3>
                         <input name="description" type="text" maxlength="255" placeholder="Descripción (opcional)"
                             class="min-h-11 w-full rounded-lg border border-stone-300 px-3 text-sm focus:border-[var(--brand)] focus:outline-none">
-                        <input name="amount" type="number" min="0.01" max="{{ $debtor->balance }}"
+                        <input name="amount" type="number" inputmode="decimal" min="0.01" max="{{ $debtor->balance }}"
                             step="0.01" required placeholder="Monto $"
                             class="min-h-11 w-full rounded-lg border border-stone-300 px-3 text-sm">
                         <button type="submit"
